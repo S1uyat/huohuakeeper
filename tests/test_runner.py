@@ -109,5 +109,48 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(runner.run_once(scheduled=True), 1)
             browser.assert_not_called()
 
+    def test_minute_recovery_waits_once_and_is_persistently_bounded(self):
+        core.record('好友A', 'failed', 'target unavailable')
+        with patch.object(runner.time, 'sleep') as sleep, patch.object(runner, '_execute', return_value=0) as execute:
+            self.assertEqual(runner.recover_after_minute(self.log), 0)
+            sleep.assert_called_once_with(60)
+            self.assertEqual(execute.call_args.kwargs['recovery_names'], ['好友A'])
+            self.assertIsNone(runner.recover_after_minute(self.log))
+            self.assertEqual(execute.call_count, 1)
+        core.record('好友A', 'uncertain')
+        self.assertTrue(core.get_state()['results']['好友A']['minute_rechecked'])
+
+    def test_midnight_cancels_previous_day_recovery(self):
+        core.record('好友A', 'failed')
+        with patch.object(runner.time, 'sleep'), patch.object(runner, 'today', side_effect=['day1','day2']), patch.object(runner, '_execute') as execute:
+            self.assertIsNone(runner.recover_after_minute(self.log))
+            execute.assert_not_called()
+
+    def test_recovery_respects_disabled_setting_and_paused_contacts(self):
+        core.record('好友A', 'failed')
+        cfg=core.get_config()
+        cfg['retry_after_minute']=False
+        core.save_config(cfg)
+        self.assertEqual(runner.recovery_candidates(), [])
+        cfg['retry_after_minute']=True
+        cfg['contacts'][0]['enabled']=False
+        core.save_config(cfg)
+        self.assertEqual(runner.recovery_candidates(), [])
+
+    def test_recovery_uncertain_requires_explicit_matching_failure(self):
+        for evidence, expected_sends in [('uncertain',0),('failed',1)]:
+            core.record('好友A','uncertain',receipt={'id':'new-message','message':'hello'})
+            with patch.object(runner,'sync_playwright'), patch.object(runner,'browser_context') as ctx, patch.object(runner,'open_chat'), patch.object(runner,'open_target'), patch.object(runner,'review_receipt',return_value=evidence), patch.object(runner,'send_message') as send:
+                ctx.return_value.pages=[MagicMock()]
+                runner._execute(self.log,False,'recheck',recovery_names=['好友A'])
+                self.assertEqual(send.call_count,expected_sends)
+
+    def test_dry_run_never_schedules_recovery(self):
+        core.record('好友A','failed')
+        with patch.object(runner,'log_setup',return_value=self.log),patch.object(runner,'_execute',return_value=0),patch.object(runner,'recover_after_minute') as recover:
+            runner.run_once(dry_run=True)
+            recover.assert_not_called()
+
 if __name__=='__main__':
     unittest.main()
+
