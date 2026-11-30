@@ -10,6 +10,13 @@ A Windows desktop tool for maintaining friend streaks on **Douyin (抖音, the C
 
 > **Vibe coding disclosure:** SparkKeeper is developed iteratively with substantial AI assistance from OpenAI Codex. The maintainer directs requirements and performs local testing. This describes the development process, not a certification of correctness or security.
 
+## Current source update
+
+- Restores a simple native Tk/ttk dark interface, without image skins, rounded canvases or custom icon loading. Idle event polling runs once per second.
+- An optional review runs 60 seconds after the batch finishes, enabled by default and limited to once per contact per day. Failed tasks may be retried. An uncertain send is retried only when its specific message ID has an explicit failure marker; otherwise it remains unresolved.
+- The one-shot process stays alive during this brief wait and exits afterward. Crossing midnight cancels the old-day review. Dry runs never send or start recovery.
+- Source only: the v0.2.1 release EXE has not been rebuilt. The v0.2.0 section below describes historical behavior.
+
 ## New in v0.2.0
 
 - Two-page desktop UI with persistent light/dark themes. Light: white, `#0533B0`, `#C8C8C8`. Dark: `#000002`, `#221F23`, `#0450D3`.
