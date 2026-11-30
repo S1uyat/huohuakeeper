@@ -30,7 +30,7 @@ class Manager(tk.Tk):
         self._build()
         self.apply_theme()
         self.refresh()
-        self.after(130, self.consume_events)
+        self.after(300 if self.busy else 1000, self.consume_events)
         threading.Thread(target=self.probe_schedule, daemon=True).start()
 
     def probe_schedule(self):
@@ -43,29 +43,15 @@ class Manager(tk.Tk):
     def _build(self):
         style = ttk.Style(self)
         style.theme_use('clam')
-        frame = ttk.Frame(self, padding=28)
+        frame = ttk.Frame(self, padding=16)
         frame.pack(fill='both', expand=True)
         header = ttk.Frame(frame)
         header.pack(fill='x')
-        ttk.Label(header, text='SparkKeeper', style='Brand.TLabel', font=('Segoe UI', 24)).pack(side='left')
-        self.theme = tk.StringVar(value=self.config_data.get('theme', 'light'))
-        ttk.Button(header, text='切换浅色 / 深色', command=self.toggle_theme).pack(side='right')
-        ttk.Label(frame, text='每日续火花  /  登录与零点触发，执行结束即退出', style='Muted.TLabel').pack(anchor='w', pady=(4, 16))
+        ttk.Label(header, text='SparkKeeper', style='Brand.TLabel', font=('黑体',18,'bold')).pack(side='left')
+        self.theme = tk.StringVar(value='dark')
+        ttk.Label(frame, text='让每天的联系，简单一点。  ·  登录与零点触发，结束即退出', style='Muted.TLabel').pack(anchor='w', pady=(4, 16))
         self.summary = tk.StringVar()
-        overview = ttk.Frame(frame, style='Overview.TFrame', padding=(24, 16))
-        overview.pack(fill='x', pady=(0, 16))
-        ttk.Label(overview, text='今日续火花', style='Overview.TLabel').pack(anchor='w', pady=(0, 12))
-        figures = ttk.Frame(overview, style='Overview.TFrame')
-        figures.pack(fill='x')
-        self.metrics = {}
-        for column, (key, label) in enumerate((('enabled', '启用好友'), ('paused', '已暂停'),
-                ('sent', '已确认'), ('pending', '未尝试'), ('attention', '待处理'), ('uncertain', '不确定'))):
-            figures.columnconfigure(column, weight=1, uniform='metrics')
-            group = ttk.Frame(figures, style='Overview.TFrame')
-            group.grid(row=0, column=column, sticky='ew')
-            self.metrics[key] = tk.StringVar(value='0')
-            ttk.Label(group, textvariable=self.metrics[key], style='Figure.TLabel').pack(anchor='w')
-            ttk.Label(group, text=label, style='Overview.TLabel').pack(anchor='w', pady=(4, 0))
+        ttk.Label(frame, textvariable=self.summary, style='Card.TLabel', padding=16).pack(fill='x', pady=(0, 12))
         self.schedule_status = tk.StringVar(value='任务时间可通过下方「查看任务状态」检查；临时网络失败最多补跑两次。')
         ttk.Label(frame, textvariable=self.schedule_status, style='Muted.TLabel').pack(anchor='w', pady=(0, 12))
         tabs = ttk.Notebook(frame)
@@ -77,106 +63,105 @@ class Manager(tk.Tk):
         frame = friends
 
         line1 = ttk.Frame(frame)
-        line1.pack(fill='x', pady=(0, 12))
-        ttk.Label(line1, text='登录与好友', font=('Microsoft YaHei UI', 11, 'bold')).pack(side='left')
-        ttk.Button(line1, text='扫码登录 / 重新验证', style='Accent.TButton', command=self.login).pack(side='right', padx=4)
-        ttk.Button(line1, text='读取私信会话', command=self.scan).pack(side='right', padx=4)
+        line1.pack(fill='x', pady=(0, 6))
+        ttk.Label(line1, text='登录与好友', font=('黑体', 11, 'bold')).pack(side='left')
+        ttk.Button(line1, text='扫码登录 / 重新验证', style='Accent.TButton', command=self.login).pack(side='right', padx=3)
+        ttk.Button(line1, text='读取私信会话', command=self.scan).pack(side='right', padx=3)
         tablewrap = ttk.Frame(frame)
         tablewrap.pack(fill='both', expand=True)
-        self.table = ttk.Treeview(tablewrap, columns=('enabled', 'name', 'status'), show='headings', height=4, selectmode='browse')
+        self.table = ttk.Treeview(tablewrap, columns=('enabled', 'name', 'status'), show='headings', height=5, selectmode='browse')
         self.table.heading('enabled', text='启用')
-        self.table.heading('name', text='好友备注 / 昵称', anchor='w')
-        self.table.heading('status', text='今日状态', anchor='w')
+        self.table.heading('name', text='好友备注 / 昵称（准确匹配）')
+        self.table.heading('status', text='今日状态')
         self.table.column('enabled', width=62, stretch=False, anchor='center')
         self.table.column('name', width=360, stretch=True)
-        self.table.column('status', width=192, stretch=False)
+        self.table.column('status', width=165, stretch=False)
         scroll = ttk.Scrollbar(tablewrap, orient='vertical', command=self.table.yview)
         self.table.configure(yscrollcommand=scroll.set)
         self.table.pack(side='left', fill='both', expand=True)
         scroll.pack(side='right', fill='y')
         ops = ttk.Frame(frame)
-        ops.pack(fill='x', pady=(12, 8))
-        ttk.Button(ops, text='添加好友', style='Accent.TButton', command=self.add_friend).pack(side='left', padx=(0, 4))
-        ttk.Button(ops, text='启用 / 暂停', command=self.toggle_friend).pack(side='left', padx=4)
-        ttk.Button(ops, text='删除', command=self.delete_friend).pack(side='left', padx=4)
-        ttk.Button(ops, text='检查所选', command=lambda: self.run(False, single=True)).pack(side='left', padx=4)
-        ttk.Button(ops, text='补发所选', command=lambda: self.run(True, single=True)).pack(side='left', padx=4)
+        ops.pack(fill='x', pady=(5, 10))
+        ttk.Button(ops, text='添加好友', style='Accent.TButton', command=self.add_friend).pack(side='left', padx=(0, 7))
+        ttk.Button(ops, text='启用 / 暂停', command=self.toggle_friend).pack(side='left', padx=7)
+        ttk.Button(ops, text='删除', command=self.delete_friend).pack(side='left', padx=7)
+        ttk.Button(ops, text='检查所选', command=lambda: self.run(False, single=True)).pack(side='left', padx=7)
+        ttk.Button(ops, text='补发所选', command=lambda: self.run(True, single=True)).pack(side='left', padx=7)
         ttk.Button(ops, text='刷新状态', command=self.refresh).pack(side='right')
-        self.friend_detail = tk.StringVar(value='选择好友查看原因。已确认或结果不确定的消息不会自动重发。')
-        ttk.Label(frame, textvariable=self.friend_detail, style='Muted.TLabel', wraplength=920).pack(fill='x', pady=8)
+        self.friend_detail = tk.StringVar(value='选择好友查看原因。已确认不重发，不确定结果先复查。')
+        ttk.Label(frame, textvariable=self.friend_detail, style='Muted.TLabel', wraplength=920).pack(fill='x', pady=10)
         self.table.bind('<<TreeviewSelect>>', self.describe_friend)
 
         frame = settings_page
-        ttk.Label(frame, text='发送内容', font=('Microsoft YaHei UI', 11, 'bold')).pack(anchor='w')
+        ttk.Label(frame, text='发送内容', font=('黑体', 11, 'bold')).pack(anchor='w')
         self.message = tk.StringVar(value=self.config_data['message'])
-        ttk.Entry(frame, textvariable=self.message).pack(fill='x', pady=(8, 8))
+        ttk.Entry(frame, textvariable=self.message).pack(fill='x', pady=(5, 7))
         settings = ttk.Frame(frame)
-        settings.pack(fill='x', pady=(0, 12))
+        settings.pack(fill='x', pady=(0, 11))
         ttk.Label(settings, text='浏览器').pack(side='left')
         self.channel = tk.StringVar(value=self.config_data['channel'])
         ttk.Combobox(settings, textvariable=self.channel, state='readonly', width=15,
-                     values=['msedge', 'chrome', 'chromium']).pack(side='left', padx=(8, 16))
+                     values=['msedge', 'chrome', 'chromium']).pack(side='left', padx=(8, 14))
         self.headless = tk.BooleanVar(value=bool(self.config_data['headless']))
         ttk.Checkbutton(settings, text='自动运行时隐藏浏览器窗口（推荐）', variable=self.headless).pack(side='left')
         ttk.Button(settings, text='保存设置', style='Accent.TButton', command=self.save).pack(side='right')
 
+        self.retry_after_minute = tk.BooleanVar(value=self.config_data.get('retry_after_minute', True))
+        ttk.Checkbutton(frame, text='结束 1 分钟后复查异常，确认失败才补发', variable=self.retry_after_minute).pack(anchor='w')
         self.auto_send = tk.BooleanVar(value=self.config_data.get('auto_send', False))
         ttk.Checkbutton(frame, text='允许每日自动任务真实发送（未勾选时仅检查）', variable=self.auto_send).pack(anchor='w')
 
         ttk.Separator(frame).pack(fill='x', pady=4)
-        ttk.Label(frame, text='开机任务与运行检查', font=('Microsoft YaHei UI', 11, 'bold')).pack(anchor='w', pady=(16, 8))
+        ttk.Label(frame, text='开机任务与运行检查', font=('黑体', 11, 'bold')).pack(anchor='w', pady=(7, 5))
         buttons = ttk.Frame(frame)
         buttons.pack(fill='x')
-        ttk.Button(buttons, text='安装开机自启', command=lambda: self.task('install')).pack(side='left', padx=(0, 4))
-        ttk.Button(buttons, text='取消开机自启', command=lambda: self.task('uninstall')).pack(side='left', padx=4)
-        ttk.Button(buttons, text='测试（不发送）', command=lambda: self.run(False)).pack(side='left', padx=4)
-        ttk.Button(buttons, text='立即发送全部', command=lambda: self.run(True)).pack(side='left', padx=4)
+        ttk.Button(buttons, text='安装开机自启', command=lambda: self.task('install')).pack(side='left', padx=(0, 6))
+        ttk.Button(buttons, text='取消开机自启', command=lambda: self.task('uninstall')).pack(side='left', padx=6)
+        ttk.Button(buttons, text='测试（不发送）', command=lambda: self.run(False)).pack(side='left', padx=6)
+        ttk.Button(buttons, text='立即执行（真的发送）', command=lambda: self.run(True)).pack(side='left', padx=6)
         buttons2 = ttk.Frame(frame)
         buttons2.pack(fill='x', pady=(8, 0))
-        ttk.Button(buttons2, text='查看运行日志', command=self.show_logs).pack(side='left', padx=(0, 4))
-        ttk.Button(buttons2, text='打开本地数据目录', command=self.open_data).pack(side='left', padx=4)
-        ttk.Button(buttons2, text='查看任务状态', command=lambda: self.task('status')).pack(side='left', padx=4)
-        ttk.Button(buttons2, text='启停记录', command=self.show_audit).pack(side='left', padx=4)
-        ttk.Button(buttons2, text='撤销上次启停', command=self.undo_toggle).pack(side='left', padx=4)
-        self.status = tk.StringVar(value='准备就绪')
-        ttk.Label(tabs.master, textvariable=self.status, wraplength=980, style='Muted.TLabel').pack(side='bottom', fill='x', pady=(12, 0), before=tabs)
+        ttk.Button(buttons2, text='查看运行日志', command=self.show_logs).pack(side='left', padx=(0, 6))
+        ttk.Button(buttons2, text='打开本地数据目录', command=self.open_data).pack(side='left', padx=6)
+        ttk.Button(buttons2, text='查看任务状态', command=lambda: self.task('status')).pack(side='left', padx=6)
+        ttk.Button(buttons2, text='启停记录', command=self.show_audit).pack(side='left', padx=6)
+        ttk.Button(buttons2, text='撤销上次启停', command=self.undo_toggle).pack(side='left', padx=6)
+        self.status = tk.StringVar(value='准备就绪。')
+        ttk.Label(tabs.master, textvariable=self.status, wraplength=980, style='Muted.TLabel').pack(fill='x', pady=(15, 5))
         ttk.Label(frame, text='提示：登录态仅保存在当前 Windows 用户的本机目录。页面改版、登录过期或风控可能导致发送失败；软件不能保证火花维持。',
                   style='Muted.TLabel', wraplength=980).pack(anchor='w')
 
     def apply_theme(self):
-        dark = self.theme.get() == 'dark'
-        bg, card, fg, muted = ('#000002', '#221f23', '#c8c8c8', '#a2a2ac') if dark else ('#ffffff', '#ffffff', '#1d1d1f', '#606068')
-        accent = '#0450d3' if dark else '#0533B0'
+        dark = True
+        bg, card, fg, muted = ('#202020', '#292929', '#e0e0e0', '#b0b0b0') if dark else ('#ffffff', '#ffffff', '#1d1d1f', '#606068')
+        accent = '#404040'
         border = '#45454b' if dark else '#c8c8c8'
         self.palette = (bg, card, fg, muted)
         self.configure(bg=bg)
         s = ttk.Style(self)
-        s.configure('.', font=('Microsoft YaHei UI', 10), background=bg, foreground=fg)
+        s.configure('.', font=('黑体', 10), background=bg, foreground=fg)
         s.configure('TFrame', background=bg)
         s.configure('TNotebook', background=bg, borderwidth=0, bordercolor=border, lightcolor=bg, darkcolor=bg)
-        s.configure('TNotebook.Tab', background=bg, foreground=muted, padding=(20, 8), bordercolor=border, lightcolor=bg, darkcolor=bg)
+        s.configure('TNotebook.Tab', background=bg, foreground=muted, padding=(20, 10), bordercolor=border, lightcolor=bg, darkcolor=bg)
         s.map('TNotebook.Tab', background=[('selected', accent)], foreground=[('selected', '#ffffff')])
         s.configure('TLabel', background=bg, foreground=fg)
-        s.configure('Brand.TLabel', background=bg, foreground=fg if dark else accent)
+        s.configure('Brand.TLabel', background=bg, foreground='#f5f5f7' if dark else accent)
         s.configure('Muted.TLabel', background=bg, foreground=muted)
-        s.configure('Card.TLabel', background=accent, foreground='#ffffff', bordercolor=accent, relief='flat', borderwidth=0, font=('Microsoft YaHei UI', 11, 'bold'))
-        s.configure('Overview.TFrame', background=accent)
-        s.configure('Overview.TLabel', background=accent, foreground='#e0e0e0', font=('Microsoft YaHei UI', 10))
-        s.configure('Figure.TLabel', background=accent, foreground='#ffffff', font=('Segoe UI', 24))
+        s.configure('Card.TLabel', background=accent, foreground='#ffffff', bordercolor=accent, relief='flat', borderwidth=0, font=('黑体', 11, 'bold'))
         s.configure('TButton', background=card, foreground=fg, padding=(12, 8), borderwidth=1, bordercolor=border, lightcolor=card, darkcolor=card)
         s.map('TButton', background=[('active', accent)], foreground=[('active', '#ffffff')], bordercolor=[('active', accent)])
         s.configure('Accent.TButton', background=accent, foreground='#ffffff', bordercolor=accent)
         s.map('Accent.TButton', background=[('active', '#082b8b')], foreground=[('active', '#ffffff')])
         s.configure('TSeparator', background=border)
-        s.configure('TEntry', fieldbackground=card, foreground=fg, insertcolor=fg, padding=8, bordercolor=border, lightcolor=border, darkcolor=border)
+        s.configure('TEntry', fieldbackground=card, foreground=fg, insertcolor=fg, padding=7, bordercolor=border, lightcolor=border, darkcolor=border)
         s.configure('TCombobox', fieldbackground=card, background=card, foreground=fg, arrowcolor=fg, bordercolor=border, lightcolor=card, darkcolor=card)
         s.map('TCombobox', fieldbackground=[('readonly', card)], foreground=[('readonly', fg)])
         s.configure('TCheckbutton', background=bg, foreground=fg, indicatorbackground=card, indicatorforeground=accent)
         s.map('TCheckbutton', background=[('active', bg)], foreground=[('active', fg)])
-        s.configure('Treeview', background=bg, fieldbackground=bg, foreground=fg, rowheight=36, borderwidth=1, bordercolor=border, lightcolor=border, darkcolor=border)
+        s.configure('Treeview', background=bg, fieldbackground=bg, foreground=fg, rowheight=34, borderwidth=1, bordercolor=border, lightcolor=border, darkcolor=border)
         s.configure('Vertical.TScrollbar', background=card, troughcolor=bg, bordercolor=bg, arrowcolor=muted, lightcolor=card, darkcolor=card)
         s.map('Vertical.TScrollbar', background=[('active', border)])
-        s.configure('Treeview.Heading', background=accent, foreground='#ffffff', padding=8, borderwidth=0, lightcolor=accent, darkcolor=accent)
+        s.configure('Treeview.Heading', background=card, foreground=fg, padding=8, borderwidth=0, lightcolor=accent, darkcolor=accent)
         s.map('Treeview.Heading', background=[('active', accent)], foreground=[('active', '#ffffff')])
         s.map('Treeview', background=[('selected', accent)], foreground=[('selected', 'white')])
         self.option_add('*TCombobox*Listbox.background', card)
@@ -189,13 +174,6 @@ class Manager(tk.Tk):
                 for child in win.winfo_children():
                     if isinstance(child, tk.Text):
                         child.configure(bg=card, fg=fg, insertbackground=fg)
-
-    def toggle_theme(self):
-        self.theme.set('light' if self.theme.get() == 'dark' else 'dark')
-        if self.save(quiet=True):
-            self.apply_theme()
-        else:
-            self.theme.set(self.saved_config.get('theme', 'light'))
 
     def show_audit(self):
         rows = get_config().get('audit', [])
@@ -232,16 +210,11 @@ class Manager(tk.Tk):
         labels = {'sent': '已观察到发送', 'uncertain': '结果不确定 · 请核对', 'retryable': '网络超时 · 可补跑', 'failed': '需处理 · 查看日志', 'attempting': '执行中'}
         enabled = [c for c in self.config_data['contacts'] if c.get('enabled', True)]
         count = lambda status: sum(state.get(c['name'], {}).get('status') == status for c in enabled)
-        totals = {'enabled': len(enabled), 'paused': len(self.config_data['contacts']) - len(enabled),
-                  'sent': count('sent'), 'pending': sum(c['name'] not in state for c in enabled),
-                  'attention': count('failed') + count('retryable'), 'uncertain': count('uncertain')}
-        for key, value in totals.items():
-            self.metrics[key].set(str(value))
         self.summary.set(f"今日概览    启用 {len(enabled)}    暂停 {len(self.config_data['contacts'])-len(enabled)}    已确认 {count('sent')}    未尝试 {sum(c['name'] not in state for c in enabled)}    待处理 {count('failed')+count('retryable')}    不确定 {count('uncertain')}")
         for item in self.config_data['contacts']:
             name = item['name']
             value = state.get(name, {})
-            iid = self.table.insert('', 'end', values=('是' if item.get('enabled', True) else '否', name,
+            iid = self.table.insert('', 'end', values=('启用' if item.get('enabled', True) else '暂停', name,
                                                 labels.get(value.get('status'), '今日未执行') if item.get('enabled', True) else '已暂停，不会发送'))
             if name == selected:
                 self.table.selection_set(iid)
@@ -302,6 +275,7 @@ class Manager(tk.Tk):
         self.config_data['channel'] = self.channel.get()
         self.config_data['headless'] = self.headless.get()
         self.config_data['auto_send'] = self.auto_send.get()
+        self.config_data['retry_after_minute'] = self.retry_after_minute.get()
         self.config_data['theme'] = self.theme.get()
         try:
             with ExecutionLock():
@@ -312,6 +286,7 @@ class Manager(tk.Tk):
                     self.channel.set(self.config_data['channel'])
                     self.headless.set(self.config_data['headless'])
                     self.auto_send.set(self.config_data['auto_send'])
+                    self.retry_after_minute.set(self.config_data.get('retry_after_minute', True))
                     self.theme.set(self.config_data.get('theme', 'light'))
                     self.apply_theme()
                     self.refresh()
@@ -368,7 +343,7 @@ class Manager(tk.Tk):
                     messagebox.showerror('任务失败', str(payload))
         except queue.Empty:
             pass
-        self.after(130, self.consume_events)
+        self.after(300 if self.busy else 1000, self.consume_events)
 
     def login(self):
         if not self.save(quiet=True):
@@ -412,7 +387,7 @@ class Manager(tk.Tk):
             return messagebox.showinfo('选择好友', '请先选择一位好友。')
         if not self.save(quiet=True):
             return
-        if real and not messagebox.askyesno('确认真实发送', f'发送范围：{target or "今天尚未执行或发送前网络失败的已启用好友"}。\n\n已发送、结果不明和其他失败不会重发。确定继续吗？'):
+        if real and not messagebox.askyesno('确认真实发送', f'发送范围：{target or "今天尚未执行或发送前网络失败的已启用好友"}。\n\n已确认消息不会重发。若开启一分钟复查，异常任务会在本轮结束 60 秒后复查；不确定结果仅在明确失败后补发。确定继续吗？'):
             return
         def job():
             # Called in worker thread. Launches a separate short-lived subprocess like the scheduled task.
@@ -420,7 +395,7 @@ class Manager(tk.Tk):
             if target:
                 args += ['--target', target]
             creation = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
-            proc = subprocess.run(args, cwd=str(ROOT), creationflags=creation, timeout=600,
+            proc = subprocess.run(args, cwd=str(ROOT), creationflags=creation, timeout=1200,
                                   capture_output=True, text=True, encoding='utf-8', errors='replace')
             return ('任务完成，请查看日志。' if proc.returncode == 0 else '执行存在异常，请点击「查看运行日志」排查。')
         self.async_job('正在' + ('真实发送' if real else '测试聊天窗口') + '，请勿同时打开抖音自动化浏览器……', job)
@@ -432,7 +407,7 @@ class Manager(tk.Tk):
         window = tk.Toplevel(self)
         window.title(title)
         window.geometry('930x560')
-        text = tk.Text(window, wrap='word', font=('Microsoft YaHei UI', 10), bg=self.palette[1], fg=self.palette[2], padx=20, pady=20)
+        text = tk.Text(window, wrap='word', font=('黑体', 10), bg=self.palette[1], fg=self.palette[2], padx=20, pady=20)
         text.pack(fill='both', expand=True)
         try:
             text.insert('1.0', content[-60_000:])
