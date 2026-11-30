@@ -8,7 +8,7 @@ import app
 import app_runtime
 
 class PackagingTests(unittest.TestCase):
-    def test_theme_toggle_persists_without_changing_contacts(self):
+    def test_simple_dark_ui_keeps_contacts_and_has_no_image_skin(self):
         import core
         from manager import Manager
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
@@ -22,10 +22,10 @@ class PackagingTests(unittest.TestCase):
             window = Manager()
             window.withdraw()
             try:
-                window.toggle_theme()
-                self.assertEqual(core.get_config()['theme'], 'dark')
-                window.toggle_theme()
-                self.assertEqual(core.get_config()['theme'], 'light')
+                self.assertEqual(window.theme.get(), 'dark')
+                self.assertEqual(window.cget('background'), '#202020')
+                self.assertFalse(hasattr(window, '_glass_images'))
+                self.assertFalse(hasattr(window, 'overview_panel'))
                 self.assertEqual(core.get_config()['contacts'], cfg['contacts'])
                 self.assertFalse(core.get_config()['auto_send'])
             finally:
@@ -54,3 +54,4 @@ class PackagingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
