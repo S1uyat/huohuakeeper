@@ -237,6 +237,29 @@ def _matching_own_count(page, message):
         r"(nodes, expected) => nodes.filter(n => (n.innerText || '').replace(/[\s\u200b\ufeff]+/g, '').includes(expected)).length", expected)
 
 
+def message_receipts(page, message):
+    """Only stable, rendered message IDs can associate a later check with an attempt."""
+    expected = re.sub(r'[\s\u200b\ufeff]+', '', message)
+    return page.locator(OWN + ':visible').evaluate_all(r'''(nodes, expected) => nodes.filter(n =>
+        (n.innerText || '').replace(/[\s\u200b\ufeff]+/g, '').includes(expected)).map(n => {
+        const host = n.closest('[data-message-id], [data-msg-id]');
+        const failed = [...n.querySelectorAll('[data-status="failed"], [aria-label="发送失败"], [title="发送失败"], [class*="sendFail"], [class*="SendFail"]')]
+            .some(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+        return {id: host && (host.getAttribute('data-message-id') || host.getAttribute('data-msg-id')), failed};
+    }).filter(n => n.id)''', expected)
+
+
+def review_receipt(page, receipt):
+    check_guard(page)
+    if not receipt or not receipt.get('id') or not receipt.get('message'):
+        return 'uncertain'
+    rows = [r for r in message_receipts(page, receipt['message']) if r['id'] == receipt['id']]
+    if len(rows) != 1:
+        return 'uncertain'
+    # Bubble presence alone is not a delivery receipt; only an explicit failure permits resend.
+    return 'failed' if rows[0]['failed'] else 'uncertain'
+
+
 def send_message(page, message, before_send):
     """Return confirmed boolean; never retry after the click on an uncertain outcome."""
     check_guard(page)
@@ -256,6 +279,7 @@ def send_message(page, message, before_send):
     if not plain or expected != plain:
         raise RuntimeError('输入框内容校验失败，未触发发送。')
     before = _matching_own_count(page, message)
+    before_ids = {r['id'] for r in message_receipts(page, message)}
     # Commit the pending status before touching the send button.
     before_send()
     btn = first_visible(page, SEND, 300)
@@ -266,6 +290,9 @@ def send_message(page, message, before_send):
     deadline = time.monotonic() + SEND_CONFIRM_SECONDS
     while time.monotonic() < deadline:
         check_guard(page)
+        new_receipts = [r for r in message_receipts(page, message) if r['id'] not in before_ids]
+        if len(new_receipts) == 1:
+            before_send.receipt = {'id': new_receipts[0]['id'], 'message': message}
         newer = _matching_own_count(page, message)
         cleared = not re.sub(r'[\s\u200b\ufeff]+', '', editor.inner_text(timeout=2000))
         if newer > before and cleared:
@@ -276,7 +303,7 @@ def send_message(page, message, before_send):
             if _matching_own_count(page, message) > before:
                 return True
         page.wait_for_timeout(100)
-    raise UncertainSend('已点击发送，但没有观察到新的己方消息气泡；为防重复，今天不再自动重试。')
+    raise UncertainSend('已点击发送，但没有观察到新的己方消息气泡；将按设置复查；无明确失败证据时不重复发送。')
 
 
 def interactive_login(channel, report, max_seconds=300):
@@ -311,3 +338,4 @@ def fetch_contacts(channel):
             return scan_conversations(page)
         finally:
             ctx.close()
+
