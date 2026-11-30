@@ -26,6 +26,18 @@ class BrowserSafetyTests(unittest.TestCase):
             with self.assertRaises(error):
                 browser.check_guard(self.page)
 
+    def test_receipt_requires_same_id_and_explicit_failure_marker(self):
+        self.page.set_content('''<div data-message-id="old" class="messageMessageBoxisFromMe">hello<span aria-label="发送失败">!</span></div>
+        <div data-message-id="current" class="messageMessageBoxisFromMe">hello</div>''')
+        self.assertEqual(browser.review_receipt(self.page,{'id':'current','message':'hello'}),'uncertain')
+        self.assertEqual(browser.review_receipt(self.page,{'id':'old','message':'hello'}),'failed')
+        self.assertEqual(browser.review_receipt(self.page,{'id':'missing','message':'hello'}),'uncertain')
+        self.assertEqual(browser.review_receipt(self.page,None),'uncertain')
+
+    def test_failure_words_in_message_are_not_a_failure_receipt(self):
+        self.page.set_content('<div data-message-id="current" class="messageMessageBoxisFromMe">发送失败</div>')
+        self.assertEqual(browser.review_receipt(self.page,{'id':'current','message':'发送失败'}),'uncertain')
+
     def test_duplicate_exact_titles_rejected(self):
         self.page.set_content('<div class="conversationConversationItemtitle">A</div>' * 2)
         with self.assertRaises(browser.TargetNotFound):
@@ -100,3 +112,4 @@ class BrowserSafetyTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
