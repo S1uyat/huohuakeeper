@@ -18,7 +18,7 @@ STATE_FILE = BASE / 'state.json'
 LOG_FILE = BASE / 'logs' / 'sparkkeeper.log'
 PROFILE = BASE / 'edge_profile'
 LOCK_FILE = BASE / 'once.lock'
-DEFAULT = {'message': '今天的火花来啦', 'contacts': [], 'channel': 'msedge', 'headless': True, 'auto_send': False, 'theme': 'light', 'audit': []}
+DEFAULT = {'message': '今天的火花来啦', 'contacts': [], 'channel': 'msedge', 'headless': True, 'auto_send': False, 'theme': 'light', 'audit': [], 'retry_after_minute': True}
 
 
 def ensure_dirs():
@@ -67,7 +67,7 @@ def validate_config(data):
         raise ValueError('消息内容不能超过 400 字')
     if data.get('channel') not in ('msedge', 'chrome', 'chromium'):
         raise ValueError('浏览器请选择 Edge / Chrome / Chromium')
-    for key in ('headless', 'auto_send'):
+    for key in ('headless', 'auto_send', 'retry_after_minute'):
         if not isinstance(data.get(key, False), bool):
             raise ValueError(f'{key} 必须为布尔值')
     contacts = data.get('contacts', [])
@@ -117,9 +117,10 @@ def get_state():
     return raw
 
 
-def record(name, status, detail=''):
+def record(name, status, detail='', **metadata):
     state = get_state()
-    state['results'][name] = {'status': status, 'at': nowstr(), 'detail': str(detail)[:300]}
+    previous = state['results'].get(name, {})
+    state['results'][name] = {**previous, **metadata, 'status': status, 'at': nowstr(), 'detail': str(detail)[:300]}
     state['last_run'] = nowstr()
     write_json(STATE_FILE, state)
 
@@ -185,3 +186,4 @@ def set_retry_pending(value, detail=''):
     state['retry_pending'] = bool(value)
     state['last_error'] = detail[:500]
     write_json(STATE_FILE, state)
+
